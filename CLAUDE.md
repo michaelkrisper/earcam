@@ -28,7 +28,7 @@ cd android && ./gradlew assembleRelease                        # APK; runs cargo
     `cargo ndk` by hand needs it.
   - `cargo install cargo-ndk`.
   - `android/local.properties` (gitignored) needs `sdk.dir=<SDK path>`.
-  - JDK 25 in CI.
+  - JDK 27 in CI.
   - Policy: latest stable Rust, Gradle, AGP and JDK; upgrade the build tools rather
     than downgrade the JDK.
 - CI builds with `--locked`: commit `Cargo.lock` together with `Cargo.toml`.
