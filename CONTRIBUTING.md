@@ -19,7 +19,8 @@ requests are all welcome.
 
 - Versions follow [Semantic Versioning](https://semver.org) and exist only as
   git tags (`vMAJOR.MINOR.PATCH`).
-- CI tags every merge to `main` with the next patch version.
+- CI tags every merge to `main` with the next patch version and publishes its Android
+  build in the release `android`, from which the app updates itself.
 - A release bundles the changes since the previous one: run
   _Actions → Release → Run workflow_ and pick `minor` or `major`. It tags
   `main` and publishes a GitHub release listing the merged pull requests and

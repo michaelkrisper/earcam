@@ -50,6 +50,8 @@ jobs:
     uses: ./.github/workflows/ci.yml
     with:
       ref: ${{ needs.release.outputs.version }}
+    # SIGNING_KEYSTORE for the APK
+    secrets: inherit
 
   publish:
     needs: [release, build]
