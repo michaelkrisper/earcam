@@ -127,6 +127,16 @@ jobs:
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
+      # One key for all published builds, or Android rejects the self-update. Pull
+      # requests do without the secret and sign with a throwaway debug key.
+      - name: Signing key
+        if: github.event_name != 'pull_request'
+        env:
+          SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
+        run: |
+          mkdir -p ~/.android
+          printf '%s' "$SIGNING_KEYSTORE" | base64 -d > ~/.android/debug.keystore
+
       # Builds libearcam.so through cargo-ndk and packages it with the NativeActivity.
       - name: Build APK
         working-directory: android
@@ -165,3 +175,82 @@ jobs:
         run: python3 .github/scripts/release.py tag
         env:
           GH_TOKEN: ${{ github.token }}
+
+  # The Android build of every version, for the self-update: the app reads version.json
+  # of the release "android", so keep these names. That release never counts as the
+  # latest one, which holds the packages for all platforms.
+  publish:
+    name: Android update
+    needs: [version]
+    if: needs.version.outputs.version != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: publish-android
+      cancel-in-progress: false
+    steps:
+      # The tag is new: the builds above still carry the version before it.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.version.outputs.version }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '27'
+
+      - uses: android-actions/setup-android@v4
+
+      - name: Install NDK and cargo-ndk
+        run: |
+          sdkmanager --install "ndk;$NDK_VERSION" > /dev/null
+          cargo install cargo-ndk --locked
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: true
+
+      - name: Signing key
+        env:
+          SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
+        run: |
+          mkdir -p ~/.android
+          printf '%s' "$SIGNING_KEYSTORE" | base64 -d > ~/.android/debug.keystore
+
+      - name: Build APK
+        working-directory: android
+        run: ./gradlew assembleRelease
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          v="${VERSION#v}"
+          IFS=. read -r major minor patch <<< "$v"
+          apk=earcam-android-arm64.apk
+          mkdir dist
+          cp android/app/build/outputs/apk/release/app-release.apk "dist/$apk"
+          # versionCode as in android/app/build.gradle.kts
+          jq -n --argjson code $((major * 1000000 + minor * 1000 + patch)) --arg name "$v" \
+            --arg apk "$apk" --arg sha "$(sha256sum "dist/$apk" | cut -d' ' -f1)" \
+            '{versionCode: $code, versionName: $name, apk: $apk, sha256: $sha}' > dist/version.json
+          cat dist/version.json
+          gh release view android > /dev/null 2>&1 || gh release create android --latest=false \
+            --title "Newest Android build" \
+            --notes "Built from every merge. The Android app updates itself from here. The packages for all platforms are in the latest release."
+          # version.json last: it must not announce an APK that is not there yet
+          gh release upload android "dist/$apk" --clobber
+          gh release upload android dist/version.json --clobber

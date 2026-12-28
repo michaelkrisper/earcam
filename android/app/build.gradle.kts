@@ -3,7 +3,8 @@ plugins {
 }
 
 // The app is the Rust library in the repository root (libearcam.so), started by the
-// platform's NativeActivity: this module only packages it with a manifest and an icon.
+// platform's NativeActivity: this module packages it with a manifest and an icon, and adds
+// the self-update.
 val repoRoot: Directory = rootProject.layout.projectDirectory.dir("..")
 val rustJniLibs: Provider<Directory> = layout.buildDirectory.dir("rustJniLibs")
 
@@ -32,7 +33,8 @@ android {
         // the UDP traffic to 192.168.1.1.
         targetSdk = 36
         val (major, minor, patch) = appVersion.get().split('.').map { it.takeWhile(Char::isDigit).toInt() }
-        versionCode = major * 10_000 + minor * 100 + patch
+        // Same formula in ci.yml (publish). The self-update compares it.
+        versionCode = major * 1_000_000 + minor * 1_000 + patch
         versionName = appVersion.get()
         ndk { abiFilters += "arm64-v8a" }
     }
@@ -47,7 +49,8 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            // Signed with the debug key so CI produces a directly installable APK.
+            // CI puts the key of all published builds in its place (SIGNING_KEYSTORE):
+            // Android rejects an update signed with another one.
             signingConfig = signingConfigs.getByName("debug")
         }
     }

@@ -27,7 +27,9 @@ settings and no accounts.
   reconnects your previous network on exit.
 - **Clean picture:** a GPU deblocking pass removes the JPEG block grid without
   inventing detail.
-- **Lightweight:** ~1.1 MB APK, no Java or Kotlin, no network access beyond the camera.
+- **Up to date by itself:** the Android app installs new versions in the background.
+- **Lightweight:** ~1.1 MB APK. Apart from the Android app's update check, no network
+  access beyond the camera.
 
 ## Download
 
@@ -41,8 +43,12 @@ Get the file for your platform from the
 [latest release](https://github.com/michaelkrisper/earcam/releases/latest). Each release
 includes `SHA256SUMS.txt`.
 
-- **Android:** install the APK and allow installing from unknown sources. It is signed
-  with a debug key so that CI builds install as well.
+- **Android:** install the APK and allow installing from unknown sources. After that the
+  app keeps itself up to date: it looks for a new version after every start and once a
+  day while the phone lies idle, and installs it while the app is closed. The first time,
+  Android wants EarCam allowed to install apps. Versions up to 0.3.12 do not update
+  themselves and were signed with another key: uninstall them, then install the
+  [newest build](https://github.com/michaelkrisper/earcam/releases/download/android/earcam-android-arm64.apk).
 - **Linux:** `tar xzf earcam-linux-x86_64.tar.gz && ./earcam`. Requires NetworkManager
   (`nmcli`), which desktop distributions ship by default. No root needed.
 - **Windows:** run `earcam-windows-x86_64.exe`. If Windows Firewall asks, allow it on
@@ -186,7 +192,9 @@ Only the WiFi switch, the window and the camera itself need real hardware.
 Every push and pull request runs formatting, clippy and tests on Linux and Windows,
 clippy for Android, and builds all three packages ([ci.yml](.github/workflows/ci.yml)).
 Versions are git tags only: CI tags every merge to `main` with the next patch version, and
-the app reports the nearest tag (startup log, Android version). A release is made with
+the app reports the nearest tag (startup log, Android version). The Android build of each
+goes to the release [android](https://github.com/michaelkrisper/earcam/releases/tag/android),
+where the app finds its updates. A release for all platforms is made with
 _Actions → Release → Run workflow_ (`minor` or `major`):
 [release.yml](.github/workflows/release.yml) tags `main`, publishes release notes from the
 merged pull requests and closed tickets, builds every platform from the new tag and
@@ -204,8 +212,10 @@ attaches the packages with checksums. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Privacy
 
-EarCam communicates only with the camera. It contacts no server, has no analytics and
-no accounts, and does not store images or any other data.
+EarCam communicates only with the camera, has no analytics and no accounts, and does not
+store images or any other data. The one exception is the update of the Android app: it
+downloads the version number and new versions from GitHub, without sending anything about
+you or your camera. The desktop versions contact no server.
 
 ## Contributing
 

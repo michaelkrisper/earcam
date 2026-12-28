@@ -21,7 +21,8 @@ cd android && ./gradlew assembleRelease                        # APK; runs cargo
 - `ci.yml` checks format, then runs clippy, tests and builds for Linux, Windows and
   Android on every push and PR. Windows binaries come from CI.
 - The Gradle configuration cache is on (`android/gradle.properties`): build logic must
-  be configuration-cache safe. There is no Kotlin or Java (`android.builtInKotlin=false`).
+  be configuration-cache safe. There is no Kotlin (`android.builtInKotlin=false`), and Java
+  only for the self-update.
 - Toolchain:
   - Android NDK `30.0.16248370`, pinned in `ci.yml` and
     `android/app/build.gradle.kts`. Gradle sets `ANDROID_NDK_HOME` itself; only
@@ -51,8 +52,11 @@ cd android && ./gradlew assembleRelease                        # APK; runs cargo
 - `gestures.rs`: pure state machine for pinch, pan, double-tap mirror and long-press
   reset. `logger.rs`: stderr, or logcat with tag `EarCam`. `android.rs`: JNI helpers
   (toast, finish, wake lock).
-- `android/` only packages `libearcam.so` (cdylib built by the `cargoNdk` Gradle task)
-  with the manifest and icon. Gradle derives `versionName`/`versionCode` from the git tag.
+- `android/` packages `libearcam.so` (cdylib built by the `cargoNdk` Gradle task) with the
+  manifest and icon. Gradle derives `versionName`/`versionCode` from the git tag. Its only
+  code is the self-update: `UpdateJob` (after every start and daily, in the process
+  `:update`, installs only while the app is closed) and `App` (schedules it, asks once for
+  the permission to install apps). It stays out of sight: no dialogs, no settings.
 - `session.rs`: connect and stream on a worker thread; `stop()` undoes the connection.
   `signals.rs` turns SIGINT/SIGTERM/SIGHUP or Windows console events into a clean quit,
   so the WiFi is always restored.
@@ -91,7 +95,8 @@ cd android && ./gradlew assembleRelease                        # APK; runs cargo
   - The firmware has no image-quality, exposure or frame-rate controls. Don't add any.
 - Android `targetSdk` stays at 36 until Android 17's local-network protection has been
   checked against the UDP traffic to the camera.
-- The APK is signed with the debug key on purpose, so CI artifacts install directly.
+- Published APKs are always signed with the same key (secret `SIGNING_KEYSTORE`), or
+  Android rejects the self-update. Builds of pull requests get a throwaway key.
 - This repo is public: no personal data, home network names, device identifiers or
   local paths in commits, docs or logs.
 
@@ -103,6 +108,8 @@ cd android && ./gradlew assembleRelease                        # APK; runs cargo
 - Versions exist only as git tags `vX.Y.Z`. Every merge to `main` tags the next patch.
   `build.rs` reads the version from `git describe` (`EARCAM_VERSION`); the version in
   `Cargo.toml` is only a fallback. Never bump it.
+- After every tag the CI job `publish` puts the APK and `version.json` into the release
+  `android`. The app reads both, so keep the names.
 - Minor/major releases: Actions -> Release. `release.yml` then builds all platforms
   via `ci.yml` and uploads the binaries with `SHA256SUMS.txt` to the GitHub release.
 - PR titles become the release notes. `CHANGELOG.md` ends at 0.3.0; don't extend it.
